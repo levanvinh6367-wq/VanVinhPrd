@@ -11,11 +11,25 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip
+      - name: Unzip and flatten
         run: |
           for f in *.zip; do
             [ -e "$f" ] || continue
-            unzip -o "$f" -d .
+            # Giải nén ra thư mục tạm
+            mkdir -p /tmp/unz
+            unzip -o "$f" -d /tmp/unz
+            
+            # Kiểm tra xem trong file zip có đúng 1 thư mục không
+            inner=$(ls -A /tmp/unz)
+            if [ $(echo "$inner" | wc -l) -eq 1 ] && [ -d "/tmp/unz/$inner" ]; then
+              # Nếu có 1 thư mục, bốc ruột bên trong ra ngoài
+              cp -r "/tmp/unz/$inner/." .
+            else
+              # Nếu có nhiều file/thư mục, giữ nguyên
+              cp -r /tmp/unz/. .
+            fi
+            
+            rm -rf /tmp/unz
             rm "$f"
           done
       - name: Commit
@@ -23,5 +37,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .
-          git commit -m "Auto unzip" || exit 0
+          git commit -m "Auto unzip and remove outer folder" || exit 0
           git push
